@@ -1,0 +1,84 @@
+# Olive NAS configuration. Relative paths are resolved from this file's folder.
+
+# ---------------------------------------------------------------- data
+# Tile dataset (Ultralytics data YAML with train / val / test splits).
+#   train -> fits the weights
+#   val   -> per-epoch validation, pruning, AND the search objective (objective: tiles)
+#   test  -> never seen by the search; only final_eval.py reports it
+data: ../datasets/olive_tiles640/data.yaml
+
+# What the search maximizes:
+#   tiles -> mAP50-95 on the `val` split of the tile dataset (plain Ultralytics val)
+#   sahi  -> mAP50-95 of SAHI on FULL, untiled images (paths below). Only valid if
+#            these images were split BEFORE tiling, so no image has tiles in train.
+objective: sahi
+
+# Only used when objective: sahi. Full (untiled) images + YOLO labels.
+sahi_val_images: ../datasets/olive_dataset/valid/images  # the Roboflow export that was tiled into olive_tiles640
+sahi_val_labels: null          # null = sibling "labels" folder
+test_images: ../datasets/olive_dataset/test/images
+test_labels: null
+
+# ---------------------------------------------------------------- files
+weights_dir: weights           # yolo26{n,s,m}.pt; downloaded automatically if missing
+runs_dir: ../outputs/olive_nas
+keep_weights: best             # best | none | all  (per trial, after evaluation)
+
+# ---------------------------------------------------------------- search
+imgsz: 640
+device: 0
+seed: 0
+# One Optuna study per budget (GFLOPs at 640 px, nc=1).
+# Reference points: yolo26n-p2 7.6, yolo26s-p2 26.6, yolo26m-p2 90.2
+budgets_gflops:
+  n: 10.0
+  s: 30.0
+  m: 95.0
+sampler:
+  startup_trials: 12           # random trials (after the enqueued baselines) before TPE takes over
+pruner:
+  # A running trial is stopped when its best tile-val mAP so far is below this
+  # percentile of the completed trials at the same epoch. 50 = median (aggressive);
+  # 25 = only the bottom quarter (recommended: run-to-run noise is ~0.007 mAP).
+  percentile: 25
+  startup_trials: 8            # completed trials needed before any pruning
+  warmup_epochs: 20            # never prune before this epoch
+
+# ---------------------------------------------------------------- training
+# Mirrors scripts/train_yolo.py. Anything not listed uses the Ultralytics default,
+# exactly as in that script.
+albumentations: true           # the augmentation list in augmentations.py
+train:                         # proxy schedule used during the search
+  epochs: 40
+  patience: 100                # effectively off for the short proxy runs
+  batch: 16
+  warmup_epochs: 3
+  # What optimizer=auto picks for this dataset in BOTH 40- and 300-epoch runs
+  # (fewer than 10k iterations): AdamW, lr 0.002 = 0.002*5/(4+nc), no warmup bias lr.
+  # Pinned so proxy and full runs can never end up with different optimizers.
+  optimizer: AdamW
+  lr0: 0.002
+  momentum: 0.9
+  warmup_bias_lr: 0.0
+  amp: true
+  workers: 4                   # keep low on Windows
+  hsv_v: 0.6
+  cache: ram                   # speed only, does not change results
+min_batch: 4                   # on CUDA OOM the batch is halved down to this
+
+# Overrides applied on top of `train` for full runs (pilot fidelity check, final retraining).
+full_train:
+  epochs: 300
+  patience: 50
+
+# ---------------------------------------------------------------- SAHI (objective: sahi only)
+# Same protocol as the OL2A paper: 640 slices, 20% overlap, extra full-image pass, NMS.
+sahi:
+  slice_size: 640
+  overlap: 0.2
+  full_image_pass: true
+  postprocess: NMS
+  match_metric: IOU
+  match_threshold: 0.5
+  conf: 0.001
+  slice_batch: 8

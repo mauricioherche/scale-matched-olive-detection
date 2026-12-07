@@ -1,0 +1,61 @@
+# Full images -> tiles -> YOLO + SAM3 -> merge -> full images -> Roboflow
+# Use absolute paths (forward slashes work on Windows).
+paths:
+  full_images: ../datasets/full_images
+  work_dir: ../datasets/full_images_work     # tiles, predictions, reports
+  roboflow_dir: ../datasets/roboflow_upload  # upload this folder
+
+classes: [olive]           # class 0 of the YOLO model
+
+tiling:
+  tile_size: 640           # same as the YOLO training resolution
+  overlap: 0.2             # must be larger than the biggest olive (0.2 x 640 = 128 px)
+  ext: .jpg
+  quality: 95
+
+yolo:
+  weights: ../outputs\yolo_runs\detect\tiles640_yolo26n\weights\best.pt
+  conf: 0.05               # low on purpose, thresholds are applied in "refine"
+  iou: 0.6
+  imgsz: 640
+  device: 0
+  batch: 16
+  augment: false
+  half: false
+
+sam3:
+  backend: ultralytics     # ultralytics | meta
+  weights: hf   # <- where you saved sam3.pt
+  prompts:
+    olive: 0
+#    green olive: 0
+#    olive fruit: 0
+#    unripe olive: 0
+#    dark olive: 0
+  conf: 0.15
+  device: 0
+  half: false
+
+refine:                    # per-tile merge (same options as config.example.yaml)
+  match_iou: 0.5
+  geometry: sam            # sam | yolo | wbf
+  sam_only_policy: keep    # keep | supported | drop
+  add_yolo: true
+  add_conf: auto           # or a number, e.g. 0.5
+  final_iou: 0.6
+  max_area_frac: 0.25
+  yolo_nms_iou: 0.7
+
+stitch:
+  iou: 0.5                 # duplicates from overlapping tiles
+  ios: 0.7                 # intersection over the smaller box (cut olive vs full olive)
+  edge_margin_px: 4
+  drop_lone_truncated_below: 0.0   # e.g. 0.3 drops cut pieces < 30% of the median olive area
+
+export:
+  format: yolo             # yolo (images/ labels/ data.yaml) | coco
+  geometry: bbox           # bbox (Object Detection project) | polygon (Instance Segmentation project)
+  mark_uncertain: true    # true: single-source boxes get class "olive_check" to review in Roboflow
+  previews: true
+
+viz_tiles: 20

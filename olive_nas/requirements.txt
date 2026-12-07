@@ -1,0 +1,6 @@
+ultralytics>=8.4
+optuna>=4.0
+sahi>=0.12
+scipy
+scikit-learn  # optional: fANOVA importances (falls back to PED-ANOVA without it)
+pyyaml

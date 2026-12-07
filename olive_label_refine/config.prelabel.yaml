@@ -1,0 +1,43 @@
+# Pre-labelling of full frames for Roboflow:
+#     python scripts/prelabel_folder.py --config config.prelabel.yaml
+# After changing anything under consensus, re-run with --fuse-only (seconds, no inference).
+
+images: ../datasets/heldout_frames
+out: ../datasets/heldout_prelabels   # + heldout_prelabels_cache next to it
+recursive: false
+device: 0
+
+tiling:
+  size: 640
+  overlap: 0.2
+
+sam3:
+  weights: hf             # or a local path to sam3.pt
+  prompts: [olive, green olive]
+  conf: 0.15              # SAM 3 runs (and is cached) at this confidence
+  min_score: 0.25         # SAM 3 boxes below this are ignored in the fusion
+  edge_margin_px: 4       # boxes touching an inner tile edge are dropped
+  geometry_weight: 2.0    # SAM 3 boxes are tight: they count double in the cluster box
+
+detectors:                # SAHI on slices only, NMS on IoS 0.5
+  refine: ../outputs/yolo_runs/detect/tiles640_yolo26n/weights/best.pt
+  yolo26n-p3p4: ../outputs/olive_nas/trials/9db45cd24d42/full_s0/train/weights/best.pt
+  yolo26s-p2: ../outputs/olive_nas/trials/0b57b93edfa6/full_s0/train/weights/best.pt
+  yolo12s: ../outputs/yolo12s_tiles/full_s0/train/weights/best.pt
+
+detector_settings:
+  imgsz: 640
+  cache_conf: 0.10        # detectors run (and are cached) at this confidence
+  min_score: 0.25         # detector boxes below this are ignored in the fusion
+
+consensus:
+  max_aspect: 1.6         # long side / short side above this: noise, never exported
+  min_px: 6               # sqrt(w h) below this: noise
+  max_px: 160             # sqrt(w h) above this: noise
+  max_rel_median: 2.5     # larger than 2.5 x the median olive of the frame: noise
+  center_frac: 0.5        # same olive if the centres are closer than half the smaller box...
+  max_size_ratio: 2.0     # ...and one box is at most twice the other
+  iou: 0.35               # same olive if IoU >= 0.35
+  ios: 0.75               # same olive if 75% of the smaller box lies inside the other
+  min_votes: 2            # class olive needs this many different sources
+  single_min_score: 0.5   # one-source boxes: olive_check if score >= 0.5, otherwise dropped

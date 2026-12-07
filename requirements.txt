@@ -1,0 +1,16 @@
+# Versions used for every run in the paper (Python 3.12.10, Windows 11, CUDA 12.8).
+# Install PyTorch first, for your CUDA version: https://pytorch.org/get-started/locally/
+#   torch==2.11.0  torchvision==0.26.0  (cu128 build)
+ultralytics==8.4.183
+sahi==0.12.8
+optuna==5.0.0
+albumentations==2.0.8
+numpy==2.5.4
+scipy==1.18.1
+pillow==13.0.0
+tqdm==4.70.1
+huggingface_hub==2.2.0
+opencv-python-headless==4.14.0.94
+scikit-learn==1.9.1
+pyyaml
+matplotlib

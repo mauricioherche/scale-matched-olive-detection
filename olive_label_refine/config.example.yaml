@@ -1,0 +1,68 @@
+# Paths: labels mirror the image folder structure (images/a/b.jpg -> labels/a/b.txt)
+paths:
+  images: ../new_part_tiles/images
+  sam_labels: ../new_part_sam3/labels            # read only, never modified
+  predictions: ../datasets/tiles/pred_yolo26n    # YOLO cache (cls cx cy w h conf)
+  refined_labels: ../datasets/tiles/labels_refined   # the improved copy
+  reports: ../reports/refine_run1
+  gt_labels: null                             # optional: manually verified labels for some tiles
+  recursive: true
+
+inference:                 # remove "weights" to reuse cached predictions only
+  weights: ../outputs/yolo_runs/detect/train/weights/best.pt
+  conf: 0.05               # low on purpose; thresholds are applied in "refine"
+  iou: 0.6
+  imgsz: 640               # same as training resolution
+  device: 0
+  batch: 16
+  augment: false           # Ultralytics TTA (flips + scales)
+  half: false
+
+evaluation:
+  iou: 0.5
+  conf: 0.25               # YOLO threshold for P/R/F1 and count errors
+  class_agnostic: false
+
+viz: 40                    # overlays for the 40 tiles with most disagreement
+
+refine:
+  class_aware: true
+  yolo_min_conf: 0.05
+  yolo_suppression: nms    # nms | soft_nms | none
+  yolo_nms_iou: 0.6
+  sam_nms_iou: 0.7
+
+  match_iou: 0.5
+  geometry: sam            # sam (tight mask boxes) | yolo | wbf
+
+  sam_only_policy: keep    # keep | supported | drop
+  support_conf: 0.10
+  support_iou: 0.30
+
+  add_yolo: true
+  add_conf: auto           # number, or auto = best-F1 conf of YOLO vs SAM3 (min 0.25)
+  add_max_iou: 0.30
+  add_max_ioa: 0.60
+
+  final_suppression: nms
+  final_iou: 0.5
+
+  min_side_px: 3
+  min_area_px: 16
+  max_area_frac: 0.25
+  max_aspect: 4.0
+  use_border_filter: true
+  border_margin_px: 2
+  border_min_side_px: 6
+  use_cluster_filter: true
+  cluster_contain_thr: 0.85
+  cluster_min_children: 2
+  cluster_max_area_ratio: 0.6
+  use_nested_filter: true
+  nested_contain_thr: 0.90
+  nested_max_area_ratio: 0.6
+  nested_min_area_ratio: 0.15
+  drop_size_outliers: false
+
+  output_format: auto      # auto | bbox | polygon
+  write_scores: false

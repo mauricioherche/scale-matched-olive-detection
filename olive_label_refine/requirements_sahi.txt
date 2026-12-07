@@ -1,0 +1,7 @@
+ultralytics>=8.4
+sahi>=0.11.36
+numpy
+scipy
+pillow
+pyyaml
+tqdm

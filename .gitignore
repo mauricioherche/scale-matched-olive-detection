@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.idea/
+.vscode/
+
+# Data, weights and run outputs (the dataset is published separately)
+datasets/
+outputs/
+runs/
+*.pt
+*.pth
+*.onnx
+*.zip
+*.npz
+*.mp4
+*.MP4
+*.jpg
+*.jpeg
+*.png
+*.tif
+
+# Local credentials
+.env

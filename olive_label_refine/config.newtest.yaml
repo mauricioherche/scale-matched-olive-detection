@@ -1,0 +1,60 @@
+# E8: pre-labelling of the held-out frames (plots 4 to 12).
+# Copy of config.full_images.yaml with new paths and both SAM 3 prompts. Put it next to
+# config.full_images.yaml in olive_label_refine and run, from that folder:
+#     python scripts/full_image_pipeline.py --config config.newtest.yaml
+paths:
+  full_images: ../datasets/heldout_frames      # the picked frames (plotNN_*.jpg)
+  work_dir: ../datasets/heldout_work          # tiles, predictions, reports
+  roboflow_dir: ../datasets/heldout_pipeline  # Roboflow-ready output
+
+classes: [olive]
+
+tiling:
+  tile_size: 640
+  overlap: 0.2
+  ext: .jpg
+  quality: 95
+
+yolo:
+  weights: ../outputs\yolo_runs\detect\tiles640_yolo26n\weights\best.pt
+  conf: 0.05
+  iou: 0.6
+  imgsz: 640
+  device: 0
+  batch: 16
+  augment: false
+  half: false
+
+sam3:
+  backend: ultralytics
+  weights: hf
+  prompts:            # both prompts: every box is reviewed, so recall matters more than precision here
+    olive: 0
+    green olive: 0
+  conf: 0.15
+  device: 0
+  half: false
+
+refine:
+  match_iou: 0.5
+  geometry: sam
+  sam_only_policy: keep
+  add_yolo: true
+  add_conf: auto
+  final_iou: 0.6
+  max_area_frac: 0.25
+  yolo_nms_iou: 0.7
+
+stitch:
+  iou: 0.5
+  ios: 0.7
+  edge_margin_px: 4
+  drop_lone_truncated_below: 0.0
+
+export:
+  format: yolo
+  geometry: bbox
+  mark_uncertain: true   # single-source boxes as olive_check (e8b relies on this class)
+  previews: true
+
+viz_tiles: 20
